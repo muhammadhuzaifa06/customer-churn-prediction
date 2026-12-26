@@ -1,10 +1,18 @@
-# Retention • P31
+# Retention Intelligence · P31
 
-Open index.html in a browser for the offline dashboard. Compare both models, filter by contract and reduce the threshold to see how many more customers are flagged. The filters use held-out predictions. They do not retrain the models.
+Explore how a churn model changes the size, cost and potential value of an outreach campaign. Open **index.html** in a browser to use the saved dashboard offline.
 
-## Rebuild in PowerShell
+## A five-minute experiment
 
-From the folder containing train.py with your virtual environment active, run
+1. In Overview, start with logistic regression and all contracts. At 0.50 the reference run detected 187 of 374 departures and flagged 118 customers who stayed.
+2. Lower the cutoff to 0.35. Compare the number of additional departures detected with the increase in false alarms.
+3. Choose a segment to inspect its held-out records in Explorer. Change models on the same record. The displayed row number is an index in the test split.
+4. In Campaign, vary the assumed retention rate and outreach cost. The result equals the monthly charges of true positives times the assumed retention rate, minus the number of all flagged records times contact cost. This assumes one extra month of billing. It excludes service costs and does not measure intervention effects.
+5. Export CSV downloads all test rows matching the contract filter, regardless of the Explorer subgroup. No original customer identifiers are included.
+
+## Rebuild on Windows
+
+From PowerShell in the project directory, with your virtual environment activated, run
 
 ~~~powershell
 python -m pip install -r requirements.txt
@@ -12,12 +20,17 @@ python train.py
 Start-Process .\index.html
 ~~~
 
-The first run downloads the [IBM Telco Customer Churn sample](https://github.com/IBM/telco-customer-churn-on-icp4d/tree/master/data) and verifies its SHA-256 checksum. Keep the cached telco.csv local. The generated dashboard includes test labels, contract types and model scores without customer IDs. Publish only index.html for a static demo.
+The first run downloads the [IBM Telco Customer Churn sample](https://github.com/IBM/telco-customer-churn-on-icp4d/tree/master/data) and checks its SHA-256 digest. Later runs reuse telco.csv. Keep that file local. Edit template.html for UI changes and regenerate index.html. Only index.html is needed for static hosting.
 
 ## Evaluation
 
-A stratified split with seed 31 gives 5,634 training and 1,409 test records. Test rows are excluded from model fitting. Missing numeric totals use training medians. Numeric fields are standardised and remaining inputs one-hot encoded. The customer ID and target are excluded from features.
+The same stratified split (seed 31) gives 5,634 training rows and 1,409 test rows. The models exclude customer ID and the target. Preprocessing learns numeric medians, scaling and one-hot encoding on training data. The reference run uses scikit-learn 1.8.0.
 
-On this split, logistic regression scored 0.826 ROC AUC and random forest scored 0.829 (scikit-learn 1.8.0). Versions may affect results. The small difference does not demonstrate superiority. Accuracy can be misleading when most customers stay. Use precision and recall to examine the trade-off. Choosing a cutoff on the test set requires fresh validation. This sample does not measure actual retention outcomes from interventions.
+| Model | Accuracy | Precision | Recall | F1 | ROC AUC |
+|---|---:|---:|---:|---:|---:|
+| Logistic regression | 78.4% | 61.3% | 50.0% | 55.1% | 0.826 |
+| Random forest | 78.4% | 62.3% | 47.3% | 53.8% | 0.829 |
 
-Built by Muhammad Huzaifa.
+Threshold metrics use 0.50 and all contracts. ROC AUC uses all thresholds. The small gap cannot establish a reliable winner. Permutation importance averages five shuffles per input on the full test split. Correlated features may share importance. These retrospective associations cannot establish causes or future campaign outcomes. Any selected cutoff needs evaluation on fresh data.
+
+Muhammad Huzaifa · Educational portfolio project
