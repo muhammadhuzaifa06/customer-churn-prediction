@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retention · P31</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ed;color:#103d34;font:16px/1.5 system-ui,sans-serif}
+header{position:relative;overflow:hidden;background:radial-gradient(ellipse at 82% 60%,#116451,#032e27 66%);color:ivory}
+canvas{mask-image:linear-gradient(90deg,transparent,black 36%);position:absolute;right:0;width:57%;height:100%;top:0}
+main,header section{width:min(1130px,90%);margin:auto;position:relative}
+nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{padding:20px 0;border-bottom:1px solid #ffffff35}nav b{font-size:20px;letter-spacing:-1px}
+a{color:inherit;font-size:14px}header p,small{font:12px monospace;text-transform:uppercase;letter-spacing:1.6px}
+header p{color:#ecd5a2;margin:42px 0 12px}h1,h2,strong{font:normal 32px/1.1 Georgia,serif;letter-spacing:-.04em;margin:0}
+h1{font-size:clamp(49px,6vw,84px);padding-bottom:44px}i{color:#ecd5a2}
+.filters{margin:26px 0}select,button{font:inherit;padding:10px 14px;border:1px solid #d1d8cd;border-radius:10px;background:#fffef9;color:inherit;cursor:pointer}
+button:hover{background:#e7eee6}article{background:#fffefa;border:1px solid #dfe0d5;border-radius:20px;padding:26px}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:18px}
+#stats div{padding-left:20px;border-left:1px solid #deded4}#stats div:first-child{border:none;padding-left:0}
+strong{display:block;font-size:clamp(32px,4vw,50px);margin-bottom:7px}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+p,footer,#stats,details{color:#53695e;font-size:15px}
+#bars{height:156px;display:flex;gap:5px;align-items:end;border-bottom:1px solid #ddd;background:repeating-linear-gradient(0deg,#16392e10 0 1px,transparent 1px 39px)}
+.bar{flex:1;background:#10725e;border-radius:5px 5px 0 0;transition:height .4s,background .3s}
+.low{background:#d9dfd6}output{font:38px Georgia}input{width:100%;accent-color:#12614d;margin:24px 0 6px}
+#summary{padding:16px;background:#eff3e9;border-radius:12px;color:#103d34}
+details,footer{margin:23px 0}summary{cursor:pointer;font-weight:bold}footer{padding-top:16px;border-top:1px solid #d4d7cd}
+@media(max-width:730px){.grid{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr;gap:18px}#stats div:nth-child(3){border:none;padding:0}article{padding:18px}canvas{opacity:.42}select{width:100%}h2{font-size:27px}header p{font-size:10px}#bars{gap:3px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header><canvas aria-hidden="true"></canvas><section><nav><b>◒ &nbsp; Retention</b><a href="https://github.com/IBM/telco-customer-churn-on-icp4d/tree/master/data" target="_blank" rel="noopener">IBM dataset &#x2197;&#xfe0e;</a></nav>
+<p>P31 &nbsp; / &nbsp; Telecom analytics</p><h1>Customer <i>churn.</i></h1></section></header>
+<main><div class="row filters"><div class="row"><select id="model" aria-label="Model"></select><select id="contract" aria-label="Contract"><option value="">All contracts</option><option>Month-to-month</option><option>One year</option><option>Two year</option></select></div>
+<button id="reset">Reset filters ↺</button></div>
+<article id="stats"></article>
+<div class="grid"><article><h2>Churn scores</h2><p id="count"></p><div id="bars" role="img"></div><div class="row"><small>0.00</small><small>0.50</small><small>1.00</small></div>
+<p>Each bar counts customers in a 0.05 score range. Green bars meet the cutoff.</p></article>
+<article><div class="row"><h2>Decision threshold</h2><output id="cut" for="slider"></output></div>
+<input aria-label="Decision threshold" type="range" min="5" max="95" step="5" value="50" id="slider">
+<div class="row"><small>0.05</small><small>0.95</small></div>
+<p id="summary" aria-live="polite"></p><p id="baseline"></p></article></div>
+<details><summary>How the models were evaluated</summary><p>Both models use the same stratified 80/20 split of 7,043 IBM sample records (seed 31). Each model learns preprocessing only from training data. Customer IDs are excluded. Scores at or above the cutoff are flagged. Precision measures how many flagged customers actually left. Recall measures how many departures were flagged.</p>
+<p>These are retrospective test results. The sample cannot establish future performance or the impact of contacting customers. Validate any chosen threshold on fresh data.</p></details>
+<footer><span>Muhammad Huzaifa &nbsp; / &nbsp; P31</span><span>IBM Telco · Sample data</span></footer></main>
+<script>
+const data=__REPORT__, $=id=>document.getElementById(id), pct=(x,n)=>n?(100*x/n).toFixed(1)+'%':'—';
+Object.keys(data.scores).forEach(name=>$('model').add(new Option(name,name)));
+const bars=Array.from({length:20},()=>$('bars').appendChild(document.createElement('div')));
+function render(){
+ const threshold=+$('slider').value/100, contract=$('contract').value, bins=bars.map(()=>0);
+ let n=0,yes=0,flag=0,tp=0;
+ data.scores[$('model').value].forEach((s,i)=>{
+  if(contract&&data.contract[i]!==contract)return;
+  n++;yes+=data.actual[i];bins[Math.min(19,Math.floor(s*20))]++;
+  if(s>=threshold){flag++;tp+=data.actual[i]}
+ });
+ $('stats').innerHTML=[[n.toLocaleString('en-US'),'Test customers'],[pct(yes,n),'Actual churn'],[pct(tp,flag),'Precision'],[pct(tp,yes),'Recall']].map(([v,l])=>'<div><strong>'+v+'</strong>'+l+'</div>').join('');
+ $('cut').textContent=threshold.toFixed(2);
+ $('summary').textContent=tp+' of '+yes+' departures detected. '+(yes-tp)+' missed. '+(flag-tp)+' false alarms.';
+ $('baseline').textContent='Accuracy '+pct(n-yes-flag+2*tp,n)+' · Always predicting stay would score '+pct(n-yes,n)+'.';
+ $('count').textContent=flag+' customers flagged · '+(n-flag)+' below threshold';
+ $('bars').setAttribute('aria-label','Customer counts by score from low to high: '+bins.join(', '));
+ bars.forEach((b,i)=>{b.className='bar'+(i/20<threshold?' low':'');b.style.height=100*bins[i]/Math.max(1,...bins)+'%';b.title=(i/20).toFixed(2)+' – '+((i+1)/20).toFixed(2)+' · '+bins[i]+' customers'});
+}
+document.addEventListener('input',render);
+$('reset').onclick=()=>{$('model').selectedIndex=0;$('contract').selectedIndex=0;$('slider').value=50;render()};render();
+const c=document.querySelector('canvas'),ctx=c.getContext('2d');let target=0,phase=0,frame;
+function draw(){
+ phase+=(target-phase)*.08;
+ ctx.clearRect(0,0,900,340);
+ for(let i=0;i<48;i++){
+  ctx.beginPath();ctx.strokeStyle=i%4?'#cfe7c27a':'#ffdb90';ctx.lineWidth=i%4?.8:1.4;
+  for(let x=0;x<=900;x+=4){
+   let y=186+Math.sin(x/130+i/39+phase)*92+Math.cos(x/92-i/26)*40+(i-24)*3.3;
+   ctx.lineTo(x,y)
+  }ctx.stroke()
+ }
+ frame=Math.abs(target-phase)>.002?requestAnimationFrame(draw):0
+}
+c.width=900;c.height=340;draw();
+document.querySelector('header').onpointermove=e=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;target=e.clientX/innerWidth*1.6;if(!frame)draw()};
+</script></html>
