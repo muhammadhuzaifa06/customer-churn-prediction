@@ -10,6 +10,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
+from sklearn.inspection import permutation_importance
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import make_pipeline
@@ -44,7 +45,7 @@ def main():
     train, test = train_test_split(data.index, test_size=.2, stratify=y, random_state=31)
     assert not set(train).intersection(test)
     numeric = ["tenure", "MonthlyCharges", "TotalCharges"]
-    scores = {}
+    scores, importance = {}, {}
     for name, estimator in [
         ("Logistic regression", LogisticRegression(max_iter=1500)),
         ("Random forest", RandomForestClassifier(n_estimators=180, min_samples_leaf=5, random_state=31)),
@@ -58,8 +59,17 @@ def main():
         p = model.predict_proba(X.loc[test])[:, 1]
         assert np.isfinite(p).all() and np.all((p >= 0) & (p <= 1))
         scores[name] = p.tolist()
+        result = permutation_importance(
+            model, X.loc[test], y.loc[test], n_repeats=5,
+            scoring="roc_auc", random_state=31
+        )
+        importance[name] = dict(zip(X.columns, result.importances_mean.tolist()))
         print(name, "ROC AUC", round(roc_auc_score(y.loc[test], p), 3))
-    report = dict(total=len(data), actual=y.loc[test].tolist(),
+    report = dict(importance=importance,
+                  fee=X.loc[test, "MonthlyCharges"].tolist(),
+                  tenure=X.loc[test, "tenure"].tolist(),
+                  service=X.loc[test, "InternetService"].tolist(),
+                  total=len(data), actual=y.loc[test].tolist(),
                   contract=X.loc[test, "Contract"].tolist(), scores=scores)
     template = (ROOT / "template.html").read_text(encoding="utf-8")
     assert template.count("__REPORT__") == 1
