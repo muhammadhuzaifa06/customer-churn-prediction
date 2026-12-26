@@ -34,3 +34,5 @@ The same stratified split (seed 31) gives 5,634 training rows and 1,409 test row
 Threshold metrics use 0.50 and all contracts. ROC AUC uses all thresholds. The small gap cannot establish a reliable winner. Permutation importance averages five shuffles per input on the full test split. Correlated features may share importance. These retrospective associations cannot establish causes or future campaign outcomes. Any selected cutoff needs evaluation on fresh data.
 
 Muhammad Huzaifa · Educational portfolio project
+
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Visit_Dashboard-064E3B?style=for-the-badge&logo=vercel&logoColor=white)](https://customer-churn-prediction-five-eta.vercel.app/)
